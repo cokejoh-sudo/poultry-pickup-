@@ -1,0 +1,2949 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <title>飞禽取号管家 - 分区与跨区定位</title>
+  <style>
+    :root {
+      --bg: #F3F5F8;
+      --surface: #FFFFFF;
+      --surface-soft: #F8FAFC;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --text-muted: #64748B;
+      --text-light: #94A3B8;
+
+      --primary: #2563EB;
+      --primary-dark: #1D4ED8;
+      --primary-bg: #EFF6FF;
+      --primary-border: #BFDBFE;
+
+      --success: #059669;
+      --success-bright: #10B981;
+      --success-bg: #ECFDF5;
+      --success-border: #A7F3D0;
+
+      --warn: #D97706;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FDE68A;
+
+      --misplaced: #EA580C;
+      --misplaced-bg: #FFF7ED;
+      --misplaced-border: #FDBA74;
+
+      --danger: #DC2626;
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+
+      --picked-bg: #F1F5F9;
+      --picked-text: #64748B;
+
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --nav-h: 60px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: #E2E8F0;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.12);
+    }
+
+    /* Header */
+    .app-header {
+      background: var(--surface);
+      padding: 10px 16px 8px;
+      padding-top: max(10px, env(safe-area-inset-top));
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10B981, #059669);
+      color: #FFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+      background: #E2E8F0;
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .stat-pill {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+    }
+
+    .stat-pill.ready {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+    }
+
+    .stat-pill.misplaced {
+      background: var(--misplaced-bg);
+      border-color: var(--misplaced-border);
+      cursor: pointer;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stat-pill.ready .stat-label { color: var(--success); }
+    .stat-pill.misplaced .stat-label { color: var(--misplaced); }
+
+    .stat-num {
+      font-size: 17px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .stat-pill.ready .stat-num { color: var(--success); }
+    .stat-pill.misplaced .stat-num { color: var(--misplaced); }
+
+    /* Demo Banner */
+    .demo-banner {
+      margin: 8px 14px 0;
+      padding: 6px 10px;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: #1E40AF;
+      line-height: 1.35;
+    }
+
+    .demo-banner button {
+      background: none;
+      border: none;
+      color: #1E40AF;
+      font-weight: 700;
+      font-size: 11.5px;
+      white-space: nowrap;
+      padding: 4px 6px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    .demo-banner button:active { background: #DBEAFE; }
+
+    /* Main Content */
+    .app-main {
+      flex: 1;
+      padding: 8px 14px calc(var(--nav-h) + 12px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Display Input Box */
+    .number-display {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-soft);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 7px 14px;
+      min-height: 52px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .number-display.mode-lookup {
+      border-color: var(--success-bright);
+      background: #FFFFFF;
+    }
+
+    .number-display.mode-checkin {
+      border-color: var(--primary);
+      background: #FFFFFF;
+    }
+
+    .display-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .display-value {
+      font-size: 34px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1;
+      text-align: right;
+      min-width: 90px;
+    }
+
+    .display-value.empty {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-light);
+    }
+
+    /* Result Status Box */
+    .result-box {
+      margin-top: 9px;
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      border: 2px solid var(--border);
+      background: var(--surface-soft);
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.18s ease;
+    }
+
+    .result-box.status-idle {
+      border-style: dashed;
+      color: var(--text-muted);
+    }
+
+    .result-box.status-ready {
+      background: var(--success-bg);
+      border-color: var(--success-bright);
+    }
+
+    .result-box.status-ready.is-misplaced {
+      background: var(--misplaced-bg);
+      border-color: var(--misplaced);
+    }
+
+    .result-box.status-cooking {
+      background: var(--warn-bg);
+      border-color: #F59E0B;
+    }
+
+    .result-box.status-picked {
+      background: var(--picked-bg);
+      border-color: #CBD5E1;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .status-ready .status-badge {
+      background: #059669;
+      color: #FFF;
+    }
+
+    .status-ready.is-misplaced .status-badge {
+      background: var(--misplaced);
+      color: #FFF;
+    }
+
+    .status-cooking .status-badge {
+      background: #D97706;
+      color: #FFF;
+    }
+
+    .status-picked .status-badge {
+      background: #64748B;
+      color: #FFF;
+    }
+
+    .location-hero {
+      font-size: 30px;
+      font-weight: 900;
+      color: var(--success);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .is-misplaced .location-hero {
+      color: var(--misplaced);
+    }
+
+    .location-sub {
+      font-size: 13px;
+      font-weight: 700;
+      color: #065F46;
+    }
+
+    .is-misplaced .location-sub {
+      color: #9A3412;
+    }
+
+    .misplaced-alert {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #9A3412;
+      background: #FFEDD5;
+      border: 1px solid #FDBA74;
+      padding: 2px 9px;
+      border-radius: 8px;
+      margin-top: 2px;
+    }
+
+    .location-note-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid var(--success-border);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #047857;
+    }
+
+    .is-misplaced .location-note-tag {
+      border-color: var(--misplaced-border);
+      color: #C2410C;
+    }
+
+    .status-title-lg {
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .status-cooking .status-title-lg { color: #B45309; }
+    .status-picked .status-title-lg { color: #334155; }
+
+    .status-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-actions {
+      width: 100%;
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Buttons */
+    .btn {
+      flex: 1;
+      border: none;
+      border-radius: 13px;
+      padding: 11px 14px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.08s, filter 0.15s;
+      font-family: inherit;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-success {
+      background: linear-gradient(135deg, #10B981, #059669);
+      color: #FFF;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.25);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3B82F6, #2563EB);
+      color: #FFF;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-orange {
+      background: linear-gradient(135deg, #F97316, #EA580C);
+      color: #FFF;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.25);
+    }
+
+    .btn-warn {
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FCD34D;
+    }
+
+    .btn-secondary {
+      background: var(--surface-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+    }
+
+    .btn-sm {
+      padding: 8px 11px;
+      font-size: 12.5px;
+      border-radius: 10px;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Check-in preview strip */
+    .checkin-preview {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 13px;
+      background: var(--primary-bg);
+      border: 1.5px solid var(--primary-border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .checkin-preview.cross-zone {
+      background: var(--misplaced-bg);
+      border-color: var(--misplaced);
+    }
+
+    .checkin-preview.dup-stock {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .checkin-preview.dup-picked {
+      background: var(--picked-bg);
+      border-color: #CBD5E1;
+    }
+
+    .checkin-preview.idle {
+      background: var(--surface-soft);
+      border-color: var(--border);
+      border-style: dashed;
+      align-items: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 14px 12px;
+    }
+
+    .preview-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .cross-zone .preview-label { color: var(--misplaced); }
+    .dup-stock .preview-label { color: var(--warn); }
+    .dup-picked .preview-label { color: var(--text-muted); }
+
+    .preview-zone {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .cross-zone .preview-zone { color: var(--misplaced); }
+
+    .preview-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* Zone override picker strip in check-in */
+    .zone-picker-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-top: 2px;
+      scrollbar-width: none;
+    }
+
+    .zone-picker-row::-webkit-scrollbar { display: none; }
+
+    .zp-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .zp-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 1.5px solid var(--border);
+      background: #FFF;
+      color: var(--text);
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .zp-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFF;
+    }
+
+    .zp-chip.active.is-override {
+      background: var(--misplaced);
+      border-color: var(--misplaced);
+      color: #FFF;
+    }
+
+    /* Numeric Keypad */
+    .keypad-card { padding: 8px; }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .key {
+      height: 49px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text);
+      font-size: 23px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.06);
+      user-select: none;
+      transition: transform 0.06s, background 0.08s;
+      font-family: inherit;
+    }
+
+    .key:active {
+      transform: translateY(2px);
+      background: #F1F5F9;
+      box-shadow: none;
+    }
+
+    .key.key-fn {
+      font-size: 15px;
+      font-weight: 700;
+      background: var(--surface-soft);
+      color: var(--text-muted);
+    }
+
+    .key.key-clear {
+      color: var(--danger);
+      background: #FFF5F5;
+      border-color: #FEE2E2;
+    }
+
+    /* Recent chips strip */
+    .recent-strip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 1px;
+      scrollbar-width: none;
+    }
+
+    .recent-strip::-webkit-scrollbar { display: none; }
+
+    .recent-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .chip.in-stock {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: var(--success);
+    }
+
+    .chip.misplaced {
+      background: var(--misplaced-bg);
+      border-color: var(--misplaced-border);
+      color: var(--misplaced);
+    }
+
+    .chip.picked {
+      background: var(--picked-bg);
+      color: var(--picked-text);
+      text-decoration: line-through;
+    }
+
+    .chip:active { transform: scale(0.95); }
+
+    /* Check-in toolbar */
+    .checkin-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .checkin-actions .btn-primary,
+    .checkin-actions .btn-orange {
+      flex: 2;
+      padding: 13px 14px;
+      font-size: 16px;
+    }
+
+    .checkin-actions .btn-secondary {
+      flex: 1;
+      font-size: 13.5px;
+      padding: 10px 8px;
+    }
+
+    /* Overview / Zone Management Page */
+    .zone-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .filter-pill.active {
+      background: var(--text);
+      color: #FFF;
+      border-color: var(--text);
+    }
+
+    .filter-pill.pill-misplaced.active {
+      background: var(--misplaced);
+      border-color: var(--misplaced);
+      color: #FFF;
+    }
+
+    .pill-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--misplaced);
+      color: #FFF;
+      font-size: 10px;
+      font-weight: 900;
+    }
+
+    .filter-pill.pill-misplaced.active .pill-dot {
+      background: #FFF;
+      color: var(--misplaced);
+    }
+
+    .quick-relocate-bar {
+      display: flex;
+      gap: 8px;
+    }
+
+    .zone-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .zone-card.has-ready {
+      border-color: var(--success-border);
+    }
+
+    .zone-card.has-foreign {
+      border: 1.5px solid var(--misplaced-border);
+    }
+
+    .zone-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .zone-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .zone-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .zone-name {
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .zone-range {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .zone-note-btn {
+      font-size: 11px;
+      color: var(--primary);
+      background: none;
+      border: none;
+      padding: 0;
+      text-align: left;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .zone-counts {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 800;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .badge-ready {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid var(--success-border);
+      padding: 2px 7px;
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge-foreign {
+      background: var(--misplaced-bg);
+      color: var(--misplaced);
+      border: 1px solid var(--misplaced-border);
+      padding: 2px 7px;
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge-picked {
+      background: var(--picked-bg);
+      color: var(--picked-text);
+      padding: 2px 7px;
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Foreign/Cross-zone box inside zone card */
+    .foreign-box {
+      background: var(--misplaced-bg);
+      border: 1.5px dashed var(--misplaced-border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 9px;
+    }
+
+    .foreign-box-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #C2410C;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .foreign-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .foreign-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--misplaced);
+      color: #FFF;
+      border: none;
+      font-size: 13px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(234, 88, 12, 0.25);
+    }
+
+    .foreign-chip small {
+      font-size: 10.5px;
+      font-weight: 700;
+      opacity: 0.92;
+    }
+
+    .foreign-chip:active { transform: scale(0.95); }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .slot {
+      min-height: 40px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 14.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      border: 1.5px dashed #CBD5E1;
+      background: #F8FAFC;
+      color: #94A3B8;
+      transition: transform 0.08s;
+      user-select: none;
+      line-height: 1.05;
+      padding: 2px;
+    }
+
+    .slot:active { transform: scale(0.92); }
+
+    .slot.in-stock {
+      background: #10B981;
+      border: 1.5px solid #059669;
+      color: #FFFFFF;
+      box-shadow: 0 2px 4px rgba(5, 150, 105, 0.2);
+    }
+
+    .slot.moved-out {
+      background: #FFF7ED;
+      border: 1.5px dashed #F97316;
+      color: #C2410C;
+    }
+
+    .slot.moved-out .slot-sub {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #EA580C;
+      margin-top: 1px;
+    }
+
+    .slot.picked {
+      background: #E2E8F0;
+      border: 1.5px solid #CBD5E1;
+      color: #64748B;
+      text-decoration: line-through;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 0;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+    }
+
+    .legend-dot.ready { background: #10B981; }
+    .legend-dot.foreign { background: var(--misplaced); }
+    .legend-dot.moved { background: #FFF7ED; border: 1.5px dashed #F97316; }
+    .legend-dot.picked { background: #E2E8F0; border: 1px solid #CBD5E1; }
+    .legend-dot.empty { background: #F8FAFC; border: 1.5px dashed #CBD5E1; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 40;
+    }
+
+    .nav-btn {
+      border: none;
+      background: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: color 0.15s;
+      font-family: inherit;
+      position: relative;
+    }
+
+    .nav-btn svg { width: 22px; height: 22px; }
+
+    .nav-btn.active { color: var(--success); }
+    .nav-btn.active[data-tab="checkin"] { color: var(--primary); }
+    .nav-btn.active[data-tab="overview"] { color: var(--misplaced); }
+
+    .nav-btn.active::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 36px;
+      height: 3px;
+      border-radius: 0 0 4px 4px;
+      background: currentColor;
+    }
+
+    .nav-badge {
+      position: absolute;
+      top: 5px;
+      right: calc(50% - 26px);
+      background: var(--misplaced);
+      color: #FFF;
+      font-size: 10px;
+      font-weight: 900;
+      padding: 1px 5px;
+      border-radius: 999px;
+      line-height: 1.2;
+      display: none;
+    }
+
+    .nav-badge.show { display: inline-block; }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 440px;
+      z-index: 100;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .toast {
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 11px 16px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: auto;
+      animation: toastIn 0.2s ease;
+      max-width: 100%;
+    }
+
+    .toast button {
+      background: #38BDF8;
+      color: #0F172A;
+      border: none;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 80;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border-radius: 22px 22px 0 0;
+      padding: 18px 18px calc(22px + env(safe-area-inset-bottom));
+      max-height: 85vh;
+      overflow-y: auto;
+      box-shadow: 0 -8px 30px rgba(15, 23, 42, 0.16);
+      animation: sheetUp 0.22s ease;
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(30px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title { font-size: 18px; font-weight: 800; }
+
+    .form-group { margin-bottom: 14px; }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .form-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .text-input, .textarea-input, .select-input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface-soft);
+      outline: none;
+    }
+
+    .text-input:focus, .textarea-input:focus, .select-input:focus {
+      border-color: var(--primary);
+      background: #FFF;
+    }
+
+    .textarea-input { min-height: 80px; resize: vertical; }
+
+    .zone-select-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-top: 6px;
+    }
+
+    .zone-select-btn {
+      padding: 9px 6px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+    }
+
+    .zone-select-btn small {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .zone-select-btn.is-home {
+      border-color: var(--success-border);
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .zone-select-btn.is-home small { color: #059669; }
+
+    .zone-select-btn.active {
+      border-color: var(--misplaced);
+      background: var(--misplaced);
+      color: #FFF;
+    }
+
+    .zone-select-btn.active small { color: rgba(255,255,255,0.9); }
+
+    .size-options {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .size-btn {
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .size-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-bg);
+      color: var(--primary);
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toggle {
+      width: 46px;
+      height: 26px;
+      border-radius: 999px;
+      background: #CBD5E1;
+      border: none;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.18s;
+    }
+
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #FFF;
+      transition: transform 0.18s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .toggle.on { background: var(--success-bright); }
+    .toggle.on::after { transform: translateX(20px); }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+    .slot-detail-hero {
+      text-align: center;
+      padding: 6px 0 12px;
+    }
+
+    .slot-detail-num {
+      font-size: 44px;
+      font-weight: 900;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .misplaced-summary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .misplaced-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--misplaced-border);
+      border-radius: 14px;
+      padding: 11px 12px;
+      cursor: pointer;
+    }
+
+    .misplaced-row:active { background: var(--misplaced-bg); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">🐓</div>
+          <div>
+            <div class="brand-title">飞禽取号管家</div>
+            <div class="brand-sub" id="zoneSubtitle">每区 10 只 · 支持跨区定位</div>
+          </div>
+        </div>
+        <button class="icon-btn" id="openSettingsBtn" title="设置与数据" aria-label="设置">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="stats-bar">
+        <div class="stat-pill ready">
+          <span class="stat-label">待取</span>
+          <span class="stat-num" id="statReady">0</span>
+        </div>
+        <div class="stat-pill misplaced" id="statMisplacedBtn" title="点击查看跨区号码">
+          <span class="stat-label">跨区</span>
+          <span class="stat-num" id="statMisplaced">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">已取</span>
+          <span class="stat-num" id="statPicked">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">总录</span>
+          <span class="stat-num" id="statTotal">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Demo Banner -->
+    <div class="demo-banner" id="demoBanner" style="display:none;">
+      <span>演示已放好跨区例子：试查 <b>23</b>（在 41–50 区）或 <b>14</b>、<b>5</b>、<b>3</b></span>
+      <button id="dismissDemoBtn">知道了</button>
+    </div>
+
+    <!-- Main Views -->
+    <main class="app-main">
+      <!-- TAB 1: 取号查询 -->
+      <section class="tab-panel active" id="panel-lookup">
+        <div class="card">
+          <div class="number-display mode-lookup">
+            <span class="display-tag">输入客户手环号</span>
+            <span class="display-value empty" id="lookupDisplay">请输入号码</span>
+          </div>
+
+          <div class="result-box status-idle" id="lookupResult">
+            <div style="font-size: 28px; opacity: 0.5;">🔍</div>
+            <div style="font-size: 14.5px; font-weight: 700;">点下方数字，秒查实际位置</div>
+            <div style="font-size: 12px; color: var(--text-light);">即使放错区，也会大字提示实际放在哪一区</div>
+          </div>
+        </div>
+
+        <div class="recent-strip" id="lookupRecentStrip">
+          <span class="recent-title">最近核销：</span>
+          <span style="font-size:12px;color:var(--text-light);">暂无</span>
+        </div>
+
+        <div class="card keypad-card">
+          <div class="keypad" data-target="lookup">
+            <button class="key" data-val="1">1</button>
+            <button class="key" data-val="2">2</button>
+            <button class="key" data-val="3">3</button>
+            <button class="key" data-val="4">4</button>
+            <button class="key" data-val="5">5</button>
+            <button class="key" data-val="6">6</button>
+            <button class="key" data-val="7">7</button>
+            <button class="key" data-val="8">8</button>
+            <button class="key" data-val="9">9</button>
+            <button class="key key-fn key-clear" data-action="clear">清空</button>
+            <button class="key" data-val="0">0</button>
+            <button class="key key-fn" data-action="backspace" aria-label="退格">⌫</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 宰杀入库 -->
+      <section class="tab-panel" id="panel-checkin">
+        <div class="card">
+          <div class="number-display mode-checkin">
+            <span class="display-tag">新宰杀号码录入</span>
+            <span class="display-value empty" id="checkinDisplay">请输入号码</span>
+          </div>
+
+          <div class="checkin-preview idle" id="checkinPreview">
+            输入号码后，默认按号段入库，也可一键改放其他区
+          </div>
+
+          <div class="checkin-actions">
+            <button class="btn btn-primary" id="checkinSubmitBtn" disabled>✓ 确认入库</button>
+            <button class="btn btn-secondary" id="openBatchBtn">批量入库</button>
+          </div>
+        </div>
+
+        <div class="recent-strip" id="checkinRecentStrip">
+          <span class="recent-title">刚入库(点可改区)：</span>
+          <span style="font-size:12px;color:var(--text-light);">暂无</span>
+        </div>
+
+        <div class="card keypad-card">
+          <div class="keypad" data-target="checkin">
+            <button class="key" data-val="1">1</button>
+            <button class="key" data-val="2">2</button>
+            <button class="key" data-val="3">3</button>
+            <button class="key" data-val="4">4</button>
+            <button class="key" data-val="5">5</button>
+            <button class="key" data-val="6">6</button>
+            <button class="key" data-val="7">7</button>
+            <button class="key" data-val="8">8</button>
+            <button class="key" data-val="9">9</button>
+            <button class="key key-fn key-clear" data-action="clear">清空</button>
+            <button class="key" data-val="0">0</button>
+            <button class="key key-fn" data-action="backspace" aria-label="退格">⌫</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 分区管理页面 -->
+      <section class="tab-panel" id="panel-overview">
+        <div class="zone-toolbar">
+          <div class="filter-pills">
+            <button class="filter-pill active" data-filter="all">全部分区</button>
+            <button class="filter-pill" data-filter="ready">仅待取</button>
+            <button class="filter-pill pill-misplaced" data-filter="misplaced">
+              跨区/放错 <span class="pill-dot" id="misplacedFilterCount">0</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="quick-relocate-bar">
+          <button class="btn btn-orange btn-sm" id="openQuickMoveBtn">⇄ 登记放错区 / 移区</button>
+          <button class="btn btn-secondary btn-sm" id="addRangeBtn" style="flex:0 0 auto;">+ 展开更多区</button>
+        </div>
+
+        <div class="legend" id="overviewLegend">
+          <div class="legend-item"><span class="legend-dot ready"></span>本区在库</div>
+          <div class="legend-item"><span class="legend-dot foreign"></span>跨区放进本区</div>
+          <div class="legend-item"><span class="legend-dot moved"></span>已移走</div>
+          <div class="legend-item"><span class="legend-dot picked"></span>已取</div>
+          <div class="legend-item"><span class="legend-dot empty"></span>未入库</div>
+        </div>
+
+        <div id="zonesContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="主导航">
+      <button class="nav-btn active" data-tab="lookup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span>取号查询</span>
+      </button>
+      <button class="nav-btn" data-tab="checkin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <line x1="12" y1="8" x2="12" y2="16"></line>
+          <line x1="8" y1="12" x2="16" y2="12"></line>
+        </svg>
+        <span>宰杀入库</span>
+      </button>
+      <button class="nav-btn" data-tab="overview">
+        <span class="nav-badge" id="navMisplacedBadge">0</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span>分区管理</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast Area -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Modal: Batch Check-in -->
+  <div class="modal-backdrop" id="batchModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">批量入库</h2>
+        <button class="icon-btn" data-close="batchModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="batchInput">输入多个号码或区间</label>
+        <textarea class="textarea-input" id="batchInput" placeholder="例如：3 7 12 23 28&#10;或者区间：41-48"></textarea>
+        <div class="form-hint">支持空格、逗号、换行隔开，也支持 1-10 连续区间。</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="batchZoneSelect">统一摆放分区（可选）</label>
+        <select class="select-input" id="batchZoneSelect"></select>
+        <div class="form-hint">如果这批不同号段的鸡都临时放进了同一个筐，可以直接指定放入那一区。</div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary" data-close="batchModal">取消</button>
+        <button class="btn btn-primary" id="confirmBatchBtn">立即全部入库</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Move / Register Misplaced -->
+  <div class="modal-backdrop" id="quickMoveModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">登记放错区 / 调整位置</h2>
+        <button class="icon-btn" data-close="quickMoveModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="quickMoveNum">输入号码（比如在 41–50 区看到 23 号）</label>
+        <input type="number" inputmode="numeric" class="text-input" id="quickMoveNum" placeholder="输入号码，如 23" />
+        <div class="form-hint" id="quickMoveHint">输入后在下方选择它<strong>实际摆放的分区</strong>，若该号未入库会自动入库。</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">选择实际放在哪一区</label>
+        <div class="zone-select-grid" id="quickMoveZoneGrid"></div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary" data-close="quickMoveModal">取消</button>
+        <button class="btn btn-orange" id="confirmQuickMoveBtn">确认移入该区</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Slot Detail Action -->
+  <div class="modal-backdrop" id="slotModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">号码与分区操作</h2>
+        <button class="icon-btn" data-close="slotModal" aria-label="关闭">✕</button>
+      </div>
+      <div id="slotModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Zone Note -->
+  <div class="modal-backdrop" id="zoneNoteModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="zoneNoteTitle">设置分区位置备注</h2>
+        <button class="icon-btn" data-close="zoneNoteModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="zoneNoteInput">实际摆放位置说明</label>
+        <input type="text" class="text-input" id="zoneNoteInput" placeholder="例如：靠门左手第一筐、蓝色周转箱" maxlength="30" />
+        <div class="form-hint">查询号码时会大字提醒你具体摆在哪个位置。</div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary" data-close="zoneNoteModal">取消</button>
+        <button class="btn btn-primary" id="saveZoneNoteBtn">保存位置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title">设置与数据管理</h2>
+        <button class="icon-btn" data-close="settingsModal" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">每个分区默认放多少只（号码跨度）</label>
+        <div class="size-options" id="zoneSizeOptions">
+          <button class="size-btn" data-size="5">5只/区</button>
+          <button class="size-btn" data-size="10">10只/区</button>
+          <button class="size-btn" data-size="15">15只/区</button>
+          <button class="size-btn" data-size="20">20只/区</button>
+        </div>
+        <div class="form-hint">切换后，未手动改区的号码会自动按新跨度归区。</div>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div style="font-size:14px;font-weight:700;">提示音反馈</div>
+          <div style="font-size:12px;color:var(--text-muted);">入库 / 取号 / 未找到时播放不同声音</div>
+        </div>
+        <button class="toggle" id="toggleSound" role="switch" aria-label="提示音"></button>
+      </div>
+
+      <div class="switch-row">
+        <div>
+          <div style="font-size:14px;font-weight:700;">震动反馈</div>
+          <div style="font-size:12px;color:var(--text-muted);">按键与核销时轻微震动（需手机支持）</div>
+        </div>
+        <button class="toggle" id="toggleVibrate" role="switch" aria-label="震动反馈"></button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="form-group">
+        <label class="form-label">数据备份与重置</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <button class="btn btn-secondary btn-sm" id="exportDataBtn">复制备份数据</button>
+          <button class="btn btn-secondary btn-sm" id="loadDemoBtn">载入演示数据</button>
+        </div>
+        <button class="btn btn-danger btn-sm" style="width:100%;" id="clearAllBtn">清空今日全部记录（开新一天）</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Clear -->
+  <div class="modal-backdrop" id="confirmClearModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" style="color:var(--danger);">确认清空今日记录？</h2>
+        <button class="icon-btn" data-close="confirmClearModal" aria-label="关闭">✕</button>
+      </div>
+      <p style="font-size:14px;color:var(--text-muted);line-height:1.5;margin-bottom:16px;">
+        此操作会清除当前所有已入库和已取走的号码（保留分区位置备注和设置），适合第二天重新开业使用。建议如有需要请先点“复制备份数据”。
+      </p>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary" data-close="confirmClearModal">先不清空</button>
+        <button class="btn btn-danger" id="doClearAllBtn">确认清空</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'poultry_pickup_app_v1';
+
+      function createDefaultState() {
+        const now = Date.now();
+        const m = 60 * 1000;
+        const sampleReady = [1, 2, 5, 7, 11, 14, 15, 19, 22, 23, 27, 31, 35, 38, 44, 49, 52, 63, 76, 88, 105];
+        const samplePicked = [4, 6, 12, 18, 28, 33];
+        // Cross-zone demo placements: 23 is actually in zone 5 (41-50), 14 is actually in zone 4 (31-40)
+        const crossZones = { 23: 5, 14: 4 };
+        const records = {};
+        sampleReady.forEach((n, idx) => {
+          records[String(n)] = {
+            num: n,
+            status: 'in_stock',
+            actualZone: crossZones[n] || null, // null means default home zone
+            stockedAt: now - (sampleReady.length - idx) * 2 * m,
+            pickedAt: null
+          };
+        });
+        samplePicked.forEach((n, idx) => {
+          records[String(n)] = {
+            num: n,
+            status: 'picked_up',
+            actualZone: null,
+            stockedAt: now - (45 - idx * 3) * m,
+            pickedAt: now - (18 - idx * 2) * m
+          };
+        });
+        return {
+          records,
+          settings: {
+            zoneSize: 10,
+            sound: true,
+            vibrate: true,
+            zoneNotes: {
+              '1': '靠门左手第一筐',
+              '2': '靠门左手第二筐',
+              '3': '中间长桌左',
+              '4': '中间长桌右',
+              '5': '墙角蓝色大筐'
+            }
+          },
+          recentStocked: [23, 14, 105, 88, 76, 63, 52, 49],
+          recentPicked: [28, 33, 18, 12, 6, 4],
+          isDemo: true,
+          demoDismissed: false,
+          minZonesShown: 6
+        };
+      }
+
+      let state = loadState();
+      let activeTab = 'lookup';
+      let lookupInput = '';
+      let checkinInput = '';
+      let checkinOverrideZone = null; // null = default home zone for current checkinInput
+      let overviewFilter = 'all'; // 'all' | 'ready' | 'misplaced'
+      let activeZoneNoteId = null;
+      let quickMoveTargetZone = null;
+      let audioCtx = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.records && parsed.settings) {
+              parsed.recentStocked = parsed.recentStocked || [];
+              parsed.recentPicked = parsed.recentPicked || [];
+              parsed.settings.zoneNotes = parsed.settings.zoneNotes || {};
+              parsed.minZonesShown = parsed.minZonesShown || 6;
+              return parsed;
+            }
+          }
+        } catch (e) {}
+        const def = createDefaultState();
+        saveStateObj(def);
+        return def;
+      }
+
+      function saveStateObj(obj) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        } catch (e) {}
+      }
+
+      function saveState() {
+        saveStateObj(state);
+      }
+
+      // Zone helpers
+      function getZoneMeta(zoneIndex) {
+        const size = state.settings.zoneSize || 10;
+        const start = (zoneIndex - 1) * size + 1;
+        const end = zoneIndex * size;
+        const note = state.settings.zoneNotes[String(zoneIndex)] || '';
+        return {
+          zoneIndex,
+          start,
+          end,
+          label: `第 ${zoneIndex} 区`,
+          rangeText: `${start}–${end}号`,
+          shortRange: `${start}–${end}`,
+          note
+        };
+      }
+
+      function getDefaultZoneIndex(num) {
+        const size = state.settings.zoneSize || 10;
+        return Math.floor((num - 1) / size) + 1;
+      }
+
+      function getActualZoneIndex(rec) {
+        if (!rec) return null;
+        if (rec.actualZone && rec.actualZone > 0) return rec.actualZone;
+        return getDefaultZoneIndex(rec.num);
+      }
+
+      function isMisplacedRecord(rec) {
+        if (!rec || rec.status !== 'in_stock') return false;
+        return getActualZoneIndex(rec) !== getDefaultZoneIndex(rec.num);
+      }
+
+      function getMaxZoneCount() {
+        const size = state.settings.zoneSize || 10;
+        const recs = Object.values(state.records);
+        let maxZ = state.minZonesShown || 6;
+        recs.forEach(r => {
+          const dz = getDefaultZoneIndex(r.num);
+          const az = getActualZoneIndex(r);
+          if (dz > maxZ) maxZ = dz;
+          if (az > maxZ) maxZ = az;
+        });
+        return maxZ;
+      }
+
+      function getMisplacedRecords() {
+        return Object.values(state.records)
+          .filter(isMisplacedRecord)
+          .sort((a, b) => a.num - b.num);
+      }
+
+      function formatTime(ts) {
+        if (!ts) return '--:--';
+        const d = new Date(ts);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function vibrate(ms) {
+        if (!state.settings.vibrate) return;
+        try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+      }
+
+      function playTone(type) {
+        if (!state.settings.sound) return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          if (type === 'success') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.setValueAtTime(880, now + 0.07);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+            osc.start(now);
+            osc.stop(now + 0.22);
+          } else if (type === 'stock') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          } else if (type === 'warn') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(240, now);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now);
+            osc.stop(now + 0.18);
+          } else if (type === 'tap') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(420, now);
+            gain.gain.setValueAtTime(0.03, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            osc.start(now);
+            osc.stop(now + 0.04);
+          }
+        } catch (e) {}
+      }
+
+      function showToast(msg, actionLabel, onAction) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        const span = document.createElement('span');
+        span.textContent = msg;
+        el.appendChild(span);
+
+        if (actionLabel && typeof onAction === 'function') {
+          const btn = document.createElement('button');
+          btn.textContent = actionLabel;
+          btn.addEventListener('click', () => {
+            onAction();
+            el.remove();
+          });
+          el.appendChild(btn);
+        }
+
+        container.innerHTML = '';
+        container.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode) el.remove();
+        }, actionLabel ? 4200 : 2200);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab}`));
+        renderAll();
+      }
+
+      // Header
+      function renderHeader() {
+        const values = Object.values(state.records);
+        const ready = values.filter(r => r.status === 'in_stock').length;
+        const picked = values.filter(r => r.status === 'picked_up').length;
+        const misplaced = getMisplacedRecords().length;
+
+        document.getElementById('statReady').textContent = String(ready);
+        document.getElementById('statMisplaced').textContent = String(misplaced);
+        document.getElementById('statPicked').textContent = String(picked);
+        document.getElementById('statTotal').textContent = String(ready + picked);
+        document.getElementById('zoneSubtitle').textContent = `每区 ${state.settings.zoneSize} 只 · 支持跨区定位`;
+        document.getElementById('misplacedFilterCount').textContent = String(misplaced);
+
+        const navBadge = document.getElementById('navMisplacedBadge');
+        navBadge.textContent = String(misplaced);
+        navBadge.classList.toggle('show', misplaced > 0);
+
+        const demoBanner = document.getElementById('demoBanner');
+        demoBanner.style.display = (state.isDemo && !state.demoDismissed) ? 'flex' : 'none';
+      }
+
+      // Tab 1: Lookup
+      function renderLookup() {
+        const disp = document.getElementById('lookupDisplay');
+        const res = document.getElementById('lookupResult');
+
+        if (!lookupInput) {
+          disp.textContent = '请输入号码';
+          disp.classList.add('empty');
+          res.className = 'result-box status-idle';
+          res.innerHTML = `
+            <div style="font-size: 28px; opacity: 0.5;">🔍</div>
+            <div style="font-size: 14.5px; font-weight: 700;">点下方数字，秒查实际位置</div>
+            <div style="font-size: 12px; color: var(--text-light);">即使放错区，也会大字提示实际放在哪一区</div>
+          `;
+        } else {
+          const num = parseInt(lookupInput, 10);
+          disp.textContent = `#${num}`;
+          disp.classList.remove('empty');
+
+          const rec = state.records[String(num)];
+          const homeZone = getZoneMeta(getDefaultZoneIndex(num));
+
+          if (rec && rec.status === 'in_stock') {
+            const actualZIdx = getActualZoneIndex(rec);
+            const actualZone = getZoneMeta(actualZIdx);
+            const misplaced = actualZIdx !== homeZone.zoneIndex;
+
+            res.className = `result-box status-ready ${misplaced ? 'is-misplaced' : ''}`;
+            const badgeText = misplaced ? '⚠ 跨区摆放 · 可取货' : '✓ 已宰杀 · 可取货';
+            const misplacedHtml = misplaced
+              ? `<div class="misplaced-alert">原属 ${homeZone.label}（${homeZone.shortRange}），被放在这里</div>`
+              : '';
+            const noteHtml = actualZone.note
+              ? `<div class="location-note-tag">📍 ${escapeHtml(actualZone.note)}</div>`
+              : `<div class="location-note-tag" style="opacity:0.78;">📍 可在“分区管理”添加位置备注</div>`;
+
+            res.innerHTML = `
+              <span class="status-badge">${badgeText}</span>
+              <div class="location-hero">${actualZone.label}</div>
+              <div class="location-sub">${actualZone.rangeText} 位置摆放</div>
+              ${misplacedHtml}
+              ${noteHtml}
+              <div class="status-meta">入库 ${formatTime(rec.stockedAt)}</div>
+              <div class="result-actions">
+                <button class="btn btn-success" style="flex:2;" id="doPickupBtn">确认取走（核销）</button>
+                <button class="btn btn-secondary btn-sm" style="flex:1;" id="relocateFromLookupBtn">⇄ 改分区</button>
+              </div>
+            `;
+            document.getElementById('doPickupBtn').addEventListener('click', () => markPickedUp(num));
+            document.getElementById('relocateFromLookupBtn').addEventListener('click', () => openSlotModal(num));
+          } else if (rec && rec.status === 'picked_up') {
+            res.className = 'result-box status-picked';
+            res.innerHTML = `
+              <span class="status-badge">已取走</span>
+              <div class="status-title-lg">${num} 号已核销</div>
+              <div class="status-meta">取走时间 ${formatTime(rec.pickedAt)}（入库 ${formatTime(rec.stockedAt)}）</div>
+              <div class="result-actions">
+                <button class="btn btn-secondary btn-sm" id="restoreFromLookupBtn">误点？恢复为待取</button>
+              </div>
+            `;
+            document.getElementById('restoreFromLookupBtn').addEventListener('click', () => restoreToStock(num));
+          } else {
+            res.className = 'result-box status-cooking';
+            res.innerHTML = `
+              <span class="status-badge">⏳ 正在宰杀中</span>
+              <div class="status-title-lg">${num} 号尚未入库</div>
+              <div class="status-meta">默认对应 ${homeZone.label}（${homeZone.rangeText}）</div>
+              <div class="result-actions">
+                <button class="btn btn-warn btn-sm" id="quickStockFromLookupBtn">已杀好？补录入库</button>
+              </div>
+            `;
+            document.getElementById('quickStockFromLookupBtn').addEventListener('click', () => {
+              stockIn(num, null, true);
+              renderLookup();
+            });
+          }
+        }
+
+        // Recent picked chips
+        const strip = document.getElementById('lookupRecentStrip');
+        const list = state.recentPicked.slice(0, 8);
+        if (list.length === 0) {
+          strip.innerHTML = `<span class="recent-title">最近核销：</span><span style="font-size:12px;color:var(--text-light);">暂无</span>`;
+        } else {
+          strip.innerHTML = `<span class="recent-title">最近核销：</span>` + list.map(n => {
+            const rec = state.records[String(n)];
+            const cls = rec && rec.status === 'picked_up' ? 'picked' : (rec && isMisplacedRecord(rec) ? 'misplaced' : (rec && rec.status === 'in_stock' ? 'in-stock' : ''));
+            return `<button class="chip ${cls}" data-lookup-chip="${n}">${n}</button>`;
+          }).join('');
+          strip.querySelectorAll('[data-lookup-chip]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              lookupInput = btn.dataset.lookupChip;
+              playTone('tap');
+              renderLookup();
+            });
+          });
+        }
+      }
+
+      // Tab 2: Check-in
+      function renderCheckin() {
+        const disp = document.getElementById('checkinDisplay');
+        const prev = document.getElementById('checkinPreview');
+        const submitBtn = document.getElementById('checkinSubmitBtn');
+
+        if (!checkinInput) {
+          disp.textContent = '请输入号码';
+          disp.classList.add('empty');
+          prev.className = 'checkin-preview idle';
+          prev.innerHTML = '输入号码后，默认按号段入库，也可一键改放其他区';
+          submitBtn.className = 'btn btn-primary';
+          submitBtn.disabled = true;
+          submitBtn.textContent = '✓ 确认入库';
+        } else {
+          const num = parseInt(checkinInput, 10);
+          disp.textContent = `#${num}`;
+          disp.classList.remove('empty');
+          const rec = state.records[String(num)];
+          const homeZ = getDefaultZoneIndex(num);
+          const homeMeta = getZoneMeta(homeZ);
+          const targetZ = checkinOverrideZone || homeZ;
+          const targetMeta = getZoneMeta(targetZ);
+          const isOverride = targetZ !== homeZ;
+
+          if (rec && rec.status === 'in_stock') {
+            const curMeta = getZoneMeta(getActualZoneIndex(rec));
+            prev.className = 'checkin-preview dup-stock';
+            prev.innerHTML = `
+              <span class="preview-label">⚠ 已在库中（可点右侧或直接去分区改位置）</span>
+              <span class="preview-zone">${num} 号已在 ${curMeta.label}（${curMeta.shortRange}）</span>
+              <span class="preview-sub">入库时间 ${formatTime(rec.stockedAt)}${isMisplacedRecord(rec) ? ' · 当前为跨区摆放' : ''}</span>
+              <div style="display:flex;gap:6px;margin-top:2px;">
+                <button class="btn btn-orange btn-sm" id="dupMoveBtn">调整它的分区</button>
+              </div>
+            `;
+            document.getElementById('dupMoveBtn').addEventListener('click', () => openSlotModal(num));
+            submitBtn.className = 'btn btn-primary';
+            submitBtn.disabled = true;
+            submitBtn.textContent = '已在库中';
+          } else {
+            const maxZ = Math.max(getMaxZoneCount(), homeZ, targetZ);
+            const pickerChips = [];
+            for (let z = 1; z <= maxZ; z++) {
+              const zm = getZoneMeta(z);
+              const isAct = z === targetZ;
+              const isOv = isAct && z !== homeZ;
+              const text = z === homeZ ? `${z}区(原)` : `${z}区`;
+              pickerChips.push(`<button class="zp-chip ${isAct ? 'active' : ''} ${isOv ? 'is-override' : ''}" data-pick-zone="${z}" title="${zm.rangeText}">${text}</button>`);
+            }
+
+            if (rec && rec.status === 'picked_up') {
+              prev.className = isOverride ? 'checkin-preview cross-zone' : 'checkin-preview dup-picked';
+              prev.innerHTML = `
+                <span class="preview-label">${isOverride ? '⚠ 跨区重新入库' : `该号码曾于 ${formatTime(rec.pickedAt)} 取走`}</span>
+                <span class="preview-zone">放入 ${targetMeta.label}（${targetMeta.shortRange}）</span>
+                <div class="zone-picker-row"><span class="zp-label">实际放：</span>${pickerChips.join('')}</div>
+              `;
+              submitBtn.className = isOverride ? 'btn btn-orange' : 'btn btn-primary';
+              submitBtn.disabled = false;
+              submitBtn.textContent = isOverride ? `↻ 跨区放 ${targetZ} 区` : '↻ 重新入库';
+            } else {
+              prev.className = isOverride ? 'checkin-preview cross-zone' : 'checkin-preview';
+              prev.innerHTML = `
+                <span class="preview-label">${isOverride ? `⚠ 跨区摆放（原属 ${homeMeta.label} ${homeMeta.shortRange}）` : '入库后默认摆放到'}</span>
+                <span class="preview-zone">${targetMeta.label}（${targetMeta.shortRange}）${targetMeta.note ? ` · ${escapeHtml(targetMeta.note)}` : ''}</span>
+                <div class="zone-picker-row"><span class="zp-label">实际放：</span>${pickerChips.join('')}</div>
+              `;
+              submitBtn.className = isOverride ? 'btn btn-orange' : 'btn btn-primary';
+              submitBtn.disabled = false;
+              submitBtn.textContent = isOverride ? `✓ 跨区入库 (${targetZ}区)` : '✓ 确认入库';
+            }
+
+            prev.querySelectorAll('[data-pick-zone]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                const chosen = parseInt(btn.dataset.pickZone, 10);
+                checkinOverrideZone = chosen === homeZ ? null : chosen;
+                playTone('tap');
+                renderCheckin();
+              });
+            });
+          }
+        }
+
+        // Recent stocked chips
+        const strip = document.getElementById('checkinRecentStrip');
+        const list = state.recentStocked.slice(0, 8);
+        if (list.length === 0) {
+          strip.innerHTML = `<span class="recent-title">刚入库(点可改区)：</span><span style="font-size:12px;color:var(--text-light);">暂无</span>`;
+        } else {
+          strip.innerHTML = `<span class="recent-title">刚入库(点可改区)：</span>` + list.map(n => {
+            const rec = state.records[String(n)];
+            const cls = !rec ? '' : (rec.status === 'picked_up' ? 'picked' : (isMisplacedRecord(rec) ? 'misplaced' : 'in-stock'));
+            const tag = rec && isMisplacedRecord(rec) ? `→${getActualZoneIndex(rec)}区` : '';
+            return `<button class="chip ${cls}" data-slot-open="${n}">${n}${tag}</button>`;
+          }).join('');
+          strip.querySelectorAll('[data-slot-open]').forEach(btn => {
+            btn.addEventListener('click', () => openSlotModal(parseInt(btn.dataset.slotOpen, 10)));
+          });
+        }
+      }
+
+      // Tab 3: Zone Management Page
+      function renderOverview() {
+        const container = document.getElementById('zonesContainer');
+        const legend = document.getElementById('overviewLegend');
+        const size = state.settings.zoneSize || 10;
+        const maxZoneNeeded = getMaxZoneCount();
+
+        // Special clean view for "跨区/放错" filter
+        if (overviewFilter === 'misplaced') {
+          legend.style.display = 'none';
+          const list = getMisplacedRecords();
+          if (list.length === 0) {
+            container.innerHTML = `<div class="card empty-state" style="color:var(--success);font-weight:700;">太棒了！目前所有号码都在各自原属分区<br><span style="font-size:12px;color:var(--text-muted);font-weight:500;">若发现有放错的，点上方「登记放错区 / 移区」即可记录</span></div>`;
+            return;
+          }
+          container.innerHTML = `
+            <div class="misplaced-summary-list">
+              ${list.map(rec => {
+                const home = getZoneMeta(getDefaultZoneIndex(rec.num));
+                const actual = getZoneMeta(getActualZoneIndex(rec));
+                return `
+                  <button class="misplaced-row" data-slot="${rec.num}">
+                    <div style="display:flex;align-items:center;gap:10px;text-align:left;">
+                      <span style="background:var(--misplaced);color:#FFF;font-size:18px;font-weight:900;min-width:52px;text-align:center;padding:6px 8px;border-radius:10px;font-variant-numeric:tabular-nums;">#${rec.num}</span>
+                      <div>
+                        <div style="font-size:15px;font-weight:900;color:var(--text);">实际在 ${actual.label}（${actual.shortRange}）</div>
+                        <div style="font-size:12px;color:var(--misplaced);font-weight:700;">原属 ${home.label}（${home.shortRange}）${actual.note ? ` · ${escapeHtml(actual.note)}` : ''}</div>
+                      </div>
+                    </div>
+                    <span style="font-size:12px;font-weight:800;color:var(--text-muted);white-space:nowrap;">操作 ›</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          `;
+          container.querySelectorAll('[data-slot]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              playTone('tap');
+              openSlotModal(parseInt(btn.dataset.slot, 10));
+            });
+          });
+          return;
+        }
+
+        legend.style.display = 'flex';
+        const allInStock = Object.values(state.records).filter(r => r.status === 'in_stock');
+
+        let html = '';
+        let renderedCount = 0;
+
+        for (let z = 1; z <= maxZoneNeeded; z++) {
+          const zm = getZoneMeta(z);
+          // Foreign bags physically placed in zone z (whose default zone != z)
+          const foreignHere = allInStock
+            .filter(r => getActualZoneIndex(r) === z && getDefaultZoneIndex(r.num) !== z)
+            .sort((a, b) => a.num - b.num);
+
+          let homeReadyHere = 0;
+          let pickedCount = 0;
+          const slotsHtml = [];
+
+          for (let n = zm.start; n <= zm.end; n++) {
+            const rec = state.records[String(n)];
+            if (rec && rec.status === 'in_stock') {
+              const az = getActualZoneIndex(rec);
+              if (az === z) {
+                homeReadyHere++;
+                slotsHtml.push(`<button class="slot in-stock" data-slot="${n}">${n}</button>`);
+              } else {
+                // Moved out to another zone!
+                slotsHtml.push(`<button class="slot moved-out" data-slot="${n}"><span>${n}</span><span class="slot-sub">→${az}区</span></button>`);
+              }
+            } else if (rec && rec.status === 'picked_up') {
+              pickedCount++;
+              slotsHtml.push(`<button class="slot picked" data-slot="${n}">${n}</button>`);
+            } else {
+              slotsHtml.push(`<button class="slot" data-slot="${n}">${n}</button>`);
+            }
+          }
+
+          const totalPhysicallyReady = homeReadyHere + foreignHere.length;
+          if (overviewFilter === 'ready' && totalPhysicallyReady === 0) continue;
+          renderedCount++;
+
+          const foreignHtml = foreignHere.length > 0 ? `
+            <div class="foreign-box">
+              <div class="foreign-box-title">⚠ 跨区放进本区的号码（不在 ${zm.shortRange} 内）：</div>
+              <div class="foreign-list">
+                ${foreignHere.map(r => {
+                  const orig = getZoneMeta(getDefaultZoneIndex(r.num));
+                  return `<button class="foreign-chip" data-slot="${r.num}">#${r.num} <small>原${orig.zoneIndex}区</small></button>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : '';
+
+          html += `
+            <div class="zone-card ${foreignHere.length > 0 ? 'has-foreign' : (totalPhysicallyReady > 0 ? 'has-ready' : '')}">
+              <div class="zone-header">
+                <div class="zone-title-group">
+                  <div class="zone-name-row">
+                    <span class="zone-name">${zm.label}</span>
+                    <span class="zone-range">${zm.shortRange}</span>
+                  </div>
+                  <button class="zone-note-btn" data-edit-zone="${z}">
+                    ${zm.note ? `📍 ${escapeHtml(zm.note)} · 编辑` : '+ 添加位置备注（如靠门第一筐）'}
+                  </button>
+                </div>
+                <div class="zone-counts">
+                  ${foreignHere.length > 0 ? `<span class="badge-foreign">跨区 ${foreignHere.length}</span>` : ''}
+                  ${totalPhysicallyReady > 0 ? `<span class="badge-ready">实有 ${totalPhysicallyReady}</span>` : ''}
+                  ${pickedCount > 0 ? `<span class="badge-picked">已取 ${pickedCount}</span>` : ''}
+                  ${totalPhysicallyReady === 0 && pickedCount === 0 ? `<span class="badge-picked">空</span>` : ''}
+                </div>
+              </div>
+              ${foreignHtml}
+              <div class="slot-grid">
+                ${slotsHtml.join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        if (renderedCount === 0) {
+          html = `<div class="card empty-state">目前没有“待取”的分区<br><span style="font-size:12px;">去“宰杀入库”录入新号码吧</span></div>`;
+        }
+
+        container.innerHTML = html;
+
+        container.querySelectorAll('[data-slot]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            playTone('tap');
+            openSlotModal(parseInt(btn.dataset.slot, 10));
+          });
+        });
+
+        container.querySelectorAll('[data-edit-zone]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openZoneNoteModal(parseInt(btn.dataset.editZone, 10));
+          });
+        });
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderLookup();
+        renderCheckin();
+        renderOverview();
+      }
+
+      // Actions
+      function stockIn(num, overrideZone, fromLookup) {
+        if (!num || num <= 0 || num > 9999) return false;
+        const key = String(num);
+        const existing = state.records[key];
+        if (existing && existing.status === 'in_stock') {
+          playTone('warn');
+          showToast(`${num} 号已在库中待取`);
+          return false;
+        }
+        const homeZ = getDefaultZoneIndex(num);
+        const finalZ = overrideZone && overrideZone > 0 ? overrideZone : homeZ;
+        state.records[key] = {
+          num,
+          status: 'in_stock',
+          actualZone: finalZ === homeZ ? null : finalZ,
+          stockedAt: Date.now(),
+          pickedAt: null
+        };
+        state.recentStocked = [num, ...state.recentStocked.filter(x => x !== num)].slice(0, 12);
+        saveState();
+
+        const zm = getZoneMeta(finalZ);
+        const isCross = finalZ !== homeZ;
+        playTone('stock');
+        vibrate(25);
+        showToast(
+          isCross ? `${num} 号已跨区入库 → 实际在 ${zm.label}` : `${num} 号已入库 → 请放 ${zm.label}`,
+          '撤销',
+          () => {
+            delete state.records[key];
+            state.recentStocked = state.recentStocked.filter(x => x !== num);
+            saveState();
+            renderAll();
+            showToast(`已撤销 ${num} 号入库`);
+          }
+        );
+
+        if (!fromLookup) {
+          checkinInput = '';
+          checkinOverrideZone = null;
+        }
+        renderAll();
+        return true;
+      }
+
+      function moveToZone(num, targetZone) {
+        if (!num || num <= 0 || num > 9999 || !targetZone || targetZone <= 0) return;
+        const key = String(num);
+        const homeZ = getDefaultZoneIndex(num);
+        const prev = state.records[key] ? { ...state.records[key] } : null;
+
+        if (!state.records[key] || state.records[key].status !== 'in_stock') {
+          state.records[key] = {
+            num,
+            status: 'in_stock',
+            actualZone: targetZone === homeZ ? null : targetZone,
+            stockedAt: Date.now(),
+            pickedAt: null
+          };
+          state.recentStocked = [num, ...state.recentStocked.filter(x => x !== num)].slice(0, 12);
+        } else {
+          state.records[key].actualZone = targetZone === homeZ ? null : targetZone;
+        }
+
+        if (targetZone > (state.minZonesShown || 6)) {
+          state.minZonesShown = targetZone;
+        }
+
+        saveState();
+        const zm = getZoneMeta(targetZone);
+        const msg = targetZone === homeZ
+          ? `✓ ${num} 号已放回原区（${zm.label}）`
+          : `⇄ ${num} 号已标记放在 ${zm.label}（${zm.shortRange}）`;
+        playTone('success');
+        vibrate(25);
+        showToast(msg, '撤销', () => {
+          if (prev) state.records[key] = prev;
+          else delete state.records[key];
+          saveState();
+          renderAll();
+        });
+        renderAll();
+      }
+
+      function markPickedUp(num) {
+        const key = String(num);
+        const rec = state.records[key];
+        if (!rec || rec.status !== 'in_stock') return;
+        const backup = { ...rec };
+        rec.status = 'picked_up';
+        rec.pickedAt = Date.now();
+        state.recentPicked = [num, ...state.recentPicked.filter(x => x !== num)].slice(0, 12);
+        saveState();
+
+        playTone('success');
+        vibrate([20, 40, 20]);
+        showToast(`✓ ${num} 号已确认取走`, '撤销', () => {
+          state.records[key] = backup;
+          state.recentPicked = state.recentPicked.filter(x => x !== num);
+          saveState();
+          renderAll();
+          showToast(`已恢复 ${num} 号为待取`);
+        });
+
+        lookupInput = '';
+        renderAll();
+      }
+
+      function restoreToStock(num) {
+        const key = String(num);
+        const rec = state.records[key];
+        if (!rec) return;
+        rec.status = 'in_stock';
+        rec.pickedAt = null;
+        saveState();
+        playTone('stock');
+        vibrate(20);
+        showToast(`${num} 号已恢复为待取`);
+        renderAll();
+      }
+
+      function deleteRecord(num) {
+        const key = String(num);
+        if (!state.records[key]) return;
+        const backup = { ...state.records[key] };
+        delete state.records[key];
+        state.recentStocked = state.recentStocked.filter(x => x !== num);
+        state.recentPicked = state.recentPicked.filter(x => x !== num);
+        saveState();
+        playTone('tap');
+        showToast(`已删除 ${num} 号记录`, '撤销', () => {
+          state.records[key] = backup;
+          saveState();
+          renderAll();
+        });
+        renderAll();
+      }
+
+      // Modals
+      function openModal(id) { document.getElementById(id).classList.add('open'); }
+      function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+      function openSlotModal(num) {
+        const rec = state.records[String(num)];
+        const homeZ = getDefaultZoneIndex(num);
+        const homeMeta = getZoneMeta(homeZ);
+        const body = document.getElementById('slotModalBody');
+        const maxZ = Math.max(getMaxZoneCount(), homeZ);
+
+        if (rec && rec.status === 'in_stock') {
+          const actualZ = getActualZoneIndex(rec);
+          const actualMeta = getZoneMeta(actualZ);
+          const misplaced = actualZ !== homeZ;
+
+          const moveBtns = [];
+          for (let z = 1; z <= maxZ; z++) {
+            const zm = getZoneMeta(z);
+            const isCur = z === actualZ;
+            const isHome = z === homeZ;
+            moveBtns.push(`
+              <button class="zone-select-btn ${isCur ? 'active' : (isHome ? 'is-home' : '')}" data-move-z="${z}">
+                <span>${zm.label}${isCur ? '✓' : ''}</span>
+                <small>${zm.shortRange}${isHome ? '·原' : ''}</small>
+              </button>
+            `);
+          }
+
+          body.innerHTML = `
+            <div class="slot-detail-hero">
+              <span class="status-badge" style="background:${misplaced ? 'var(--misplaced)' : 'var(--success)'};color:#FFF;">
+                ${misplaced ? '⚠ 跨区摆放 · 在库待取' : '✓ 在库待取'}
+              </span>
+              <div class="slot-detail-num" style="color:${misplaced ? 'var(--misplaced)' : 'var(--success)'};margin-top:4px;">#${num}</div>
+              <div style="font-size:15px;font-weight:900;margin-top:2px;">实际在 ${actualMeta.label}（${actualMeta.rangeText}）</div>
+              ${misplaced ? `<div style="font-size:12px;font-weight:700;color:var(--misplaced);margin-top:2px;">原属 ${homeMeta.label}（${homeMeta.shortRange}）</div>` : ''}
+              ${actualMeta.note ? `<div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">📍 ${escapeHtml(actualMeta.note)}</div>` : ''}
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">点选可一键改位置（放错区时用）：</label>
+              <div class="zone-select-grid">${moveBtns.join('')}</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="btn btn-success" id="smPickupBtn">确认客户取走（核销）</button>
+              <button class="btn btn-danger btn-sm" id="smDeleteBtn">录错了，删除此号</button>
+            </div>
+          `;
+          body.querySelectorAll('[data-move-z]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const target = parseInt(btn.dataset.moveZ, 10);
+              closeModal('slotModal');
+              if (target !== actualZ) moveToZone(num, target);
+            });
+          });
+          document.getElementById('smPickupBtn').addEventListener('click', () => {
+            closeModal('slotModal');
+            markPickedUp(num);
+          });
+          document.getElementById('smDeleteBtn').addEventListener('click', () => {
+            closeModal('slotModal');
+            deleteRecord(num);
+          });
+        } else if (rec && rec.status === 'picked_up') {
+          body.innerHTML = `
+            <div class="slot-detail-hero">
+              <span class="status-badge" style="background:#64748B;color:#FFF;">已取走</span>
+              <div class="slot-detail-num" style="color:var(--text-muted);margin-top:6px;">#${num}</div>
+              <div style="font-size:14px;color:var(--text-muted);margin-top:6px;">取走时间：${formatTime(rec.pickedAt)}（入库 ${formatTime(rec.stockedAt)}）</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="btn btn-primary" id="smRestoreBtn">恢复为“在库待取”</button>
+              <button class="btn btn-danger btn-sm" id="smDeleteBtn">彻底删除此记录</button>
+            </div>
+          `;
+          document.getElementById('smRestoreBtn').addEventListener('click', () => {
+            closeModal('slotModal');
+            restoreToStock(num);
+          });
+          document.getElementById('smDeleteBtn').addEventListener('click', () => {
+            closeModal('slotModal');
+            deleteRecord(num);
+          });
+        } else {
+          const stockBtns = [];
+          for (let z = 1; z <= maxZ; z++) {
+            const zm = getZoneMeta(z);
+            const isHome = z === homeZ;
+            stockBtns.push(`
+              <button class="zone-select-btn ${isHome ? 'is-home' : ''}" data-stock-z="${z}">
+                <span>${zm.label}</span>
+                <small>${zm.shortRange}${isHome ? '·原' : ''}</small>
+              </button>
+            `);
+          }
+          body.innerHTML = `
+            <div class="slot-detail-hero">
+              <span class="status-badge" style="background:#D97706;color:#FFF;">未入库 / 正在宰杀中</span>
+              <div class="slot-detail-num" style="color:var(--warn);margin-top:4px;">#${num}</div>
+              <div style="font-size:14px;font-weight:700;margin-top:2px;">原属：${homeMeta.label}（${homeMeta.rangeText}）</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">点选实际摆放分区直接入库：</label>
+              <div class="zone-select-grid">${stockBtns.join('')}</div>
+            </div>
+          `;
+          body.querySelectorAll('[data-stock-z]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const target = parseInt(btn.dataset.stockZ, 10);
+              closeModal('slotModal');
+              stockIn(num, target, true);
+            });
+          });
+        }
+
+        openModal('slotModal');
+      }
+
+      function openQuickMoveModal() {
+        document.getElementById('quickMoveNum').value = '';
+        quickMoveTargetZone = null;
+        renderQuickMoveZones();
+        openModal('quickMoveModal');
+      }
+
+      function renderQuickMoveZones() {
+        const raw = document.getElementById('quickMoveNum').value.trim();
+        const num = /^\d+$/.test(raw) ? parseInt(raw, 10) : 0;
+        const homeZ = num > 0 ? getDefaultZoneIndex(num) : null;
+        const hint = document.getElementById('quickMoveHint');
+        if (num > 0) {
+          const hm = getZoneMeta(homeZ);
+          const rec = state.records[String(num)];
+          if (rec && rec.status === 'in_stock') {
+            const am = getZoneMeta(getActualZoneIndex(rec));
+            hint.innerHTML = `#${num} 原属 <b>${hm.label}（${hm.shortRange}）</b>，目前系统记录在 <b>${am.label}</b>，请点选新位置：`;
+          } else {
+            hint.innerHTML = `#${num} 原属 <b>${hm.label}（${hm.shortRange}）</b>（尚未入库，确认后将直接入库到所选分区）`;
+          }
+        } else {
+          hint.innerHTML = '输入号码后在下方选择它<strong>实际摆放的分区</strong>，未入库也会自动入库。';
+        }
+
+        const maxZ = Math.max(getMaxZoneCount(), homeZ || 0);
+        const grid = document.getElementById('quickMoveZoneGrid');
+        const html = [];
+        for (let z = 1; z <= maxZ; z++) {
+          const zm = getZoneMeta(z);
+          const isSel = z === quickMoveTargetZone;
+          const isHome = homeZ && z === homeZ;
+          html.push(`
+            <button type="button" class="zone-select-btn ${isSel ? 'active' : (isHome ? 'is-home' : '')}" data-qm-z="${z}">
+              <span>${zm.label}</span>
+              <small>${zm.shortRange}${isHome ? '·原' : ''}</small>
+            </button>
+          `);
+        }
+        grid.innerHTML = html.join('');
+        grid.querySelectorAll('[data-qm-z]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            quickMoveTargetZone = parseInt(btn.dataset.qmZ, 10);
+            playTone('tap');
+            renderQuickMoveZones();
+          });
+        });
+      }
+
+      function openZoneNoteModal(zoneId) {
+        activeZoneNoteId = zoneId;
+        const zm = getZoneMeta(zoneId);
+        document.getElementById('zoneNoteTitle').textContent = `${zm.label}（${zm.rangeText}）位置备注`;
+        document.getElementById('zoneNoteInput').value = zm.note;
+        openModal('zoneNoteModal');
+      }
+
+      function syncSettingsUI() {
+        document.querySelectorAll('#zoneSizeOptions .size-btn').forEach(btn => {
+          btn.classList.toggle('active', parseInt(btn.dataset.size, 10) === state.settings.zoneSize);
+        });
+        document.getElementById('toggleSound').classList.toggle('on', !!state.settings.sound);
+        document.getElementById('toggleVibrate').classList.toggle('on', !!state.settings.vibrate);
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // Bind navigation
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          playTone('tap');
+          switchTab(btn.dataset.tab);
+        });
+      });
+
+      document.getElementById('statMisplacedBtn').addEventListener('click', () => {
+        overviewFilter = 'misplaced';
+        document.querySelectorAll('.filter-pill').forEach(b => b.classList.toggle('active', b.dataset.filter === 'misplaced'));
+        switchTab('overview');
+      });
+
+      // Bind keypads
+      document.querySelectorAll('.keypad').forEach(pad => {
+        const target = pad.dataset.target;
+        pad.querySelectorAll('.key').forEach(key => {
+          key.addEventListener('click', () => {
+            const val = key.dataset.val;
+            const action = key.dataset.action;
+            playTone('tap');
+            vibrate(10);
+
+            let current = target === 'lookup' ? lookupInput : checkinInput;
+            if (val !== undefined) {
+              if (current === '0') current = val;
+              else if (current.length < 4) current += val;
+            } else if (action === 'clear') {
+              current = '';
+            } else if (action === 'backspace') {
+              current = current.slice(0, -1);
+            }
+
+            if (target === 'lookup') {
+              lookupInput = current;
+              renderLookup();
+            } else {
+              checkinInput = current;
+              checkinOverrideZone = null;
+              renderCheckin();
+            }
+          });
+        });
+      });
+
+      // Physical keyboard support
+      document.addEventListener('keydown', (e) => {
+        if (document.querySelector('.modal-backdrop.open')) {
+          if (e.key === 'Escape') {
+            document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+          }
+          return;
+        }
+        if (activeTab === 'overview') return;
+        const isLookup = activeTab === 'lookup';
+        if (/^[0-9]$/.test(e.key)) {
+          let cur = isLookup ? lookupInput : checkinInput;
+          if (cur === '0') cur = e.key;
+          else if (cur.length < 4) cur += e.key;
+          if (isLookup) { lookupInput = cur; renderLookup(); }
+          else { checkinInput = cur; checkinOverrideZone = null; renderCheckin(); }
+        } else if (e.key === 'Backspace') {
+          if (isLookup) { lookupInput = lookupInput.slice(0, -1); renderLookup(); }
+          else { checkinInput = checkinInput.slice(0, -1); checkinOverrideZone = null; renderCheckin(); }
+        } else if (e.key === 'Escape') {
+          if (isLookup) { lookupInput = ''; renderLookup(); }
+          else { checkinInput = ''; checkinOverrideZone = null; renderCheckin(); }
+        } else if (e.key === 'Enter') {
+          if (isLookup && lookupInput) {
+            const num = parseInt(lookupInput, 10);
+            if (state.records[String(num)]?.status === 'in_stock') markPickedUp(num);
+          } else if (!isLookup && checkinInput) {
+            stockIn(parseInt(checkinInput, 10), checkinOverrideZone, false);
+          }
+        }
+      });
+
+      // Check-in submit
+      document.getElementById('checkinSubmitBtn').addEventListener('click', () => {
+        if (!checkinInput) return;
+        stockIn(parseInt(checkinInput, 10), checkinOverrideZone, false);
+      });
+
+      // Batch modal
+      document.getElementById('openBatchBtn').addEventListener('click', () => {
+        document.getElementById('batchInput').value = '';
+        const sel = document.getElementById('batchZoneSelect');
+        const maxZ = getMaxZoneCount();
+        let opts = `<option value="auto">按号段自动分配（默认）</option>`;
+        for (let z = 1; z <= maxZ; z++) {
+          const zm = getZoneMeta(z);
+          opts += `<option value="${z}">全部放入 ${zm.label}（${zm.shortRange}）</option>`;
+        }
+        sel.innerHTML = opts;
+        openModal('batchModal');
+      });
+
+      document.getElementById('confirmBatchBtn').addEventListener('click', () => {
+        const raw = document.getElementById('batchInput').value.trim();
+        if (!raw) { showToast('请先输入号码'); return; }
+        const selVal = document.getElementById('batchZoneSelect').value;
+        const forcedZ = selVal === 'auto' ? null : parseInt(selVal, 10);
+
+        const tokens = raw.split(/[\s,，、;；\n]+/).filter(Boolean);
+        const toAdd = [];
+        tokens.forEach(tok => {
+          const rangeMatch = tok.match(/^(\d+)\s*[-~～到至]\s*(\d+)$/);
+          if (rangeMatch) {
+            let a = parseInt(rangeMatch[1], 10);
+            let b = parseInt(rangeMatch[2], 10);
+            if (a > b) [a, b] = [b, a];
+            for (let i = a; i <= Math.min(b, a + 200); i++) {
+              if (i > 0 && i <= 9999) toAdd.push(i);
+            }
+          } else if (/^\d+$/.test(tok)) {
+            const n = parseInt(tok, 10);
+            if (n > 0 && n <= 9999) toAdd.push(n);
+          }
+        });
+
+        const unique = [...new Set(toAdd)];
+        let added = 0;
+        let skipped = 0;
+        const now = Date.now();
+        unique.forEach(n => {
+          const k = String(n);
+          if (state.records[k] && state.records[k].status === 'in_stock') {
+            skipped++;
+          } else {
+            const homeZ = getDefaultZoneIndex(n);
+            const actualZ = forcedZ && forcedZ !== homeZ ? forcedZ : null;
+            state.records[k] = { num: n, status: 'in_stock', actualZone: actualZ, stockedAt: now, pickedAt: null };
+            state.recentStocked = [n, ...state.recentStocked.filter(x => x !== n)].slice(0, 12);
+            added++;
+          }
+        });
+
+        closeModal('batchModal');
+        saveState();
+        renderAll();
+        if (added > 0) {
+          playTone('success');
+          vibrate(30);
+          showToast(`成功批量入库 ${added} 只${forcedZ ? ` → 第 ${forcedZ} 区` : ''}${skipped ? `（跳过重复 ${skipped} 只）` : ''}`);
+        } else {
+          playTone('warn');
+          showToast('未新增号码（请检查格式或均已在库）');
+        }
+      });
+
+      // Quick move modal
+      document.getElementById('openQuickMoveBtn').addEventListener('click', openQuickMoveModal);
+      document.getElementById('quickMoveNum').addEventListener('input', renderQuickMoveZones);
+      document.getElementById('confirmQuickMoveBtn').addEventListener('click', () => {
+        const raw = document.getElementById('quickMoveNum').value.trim();
+        const num = /^\d+$/.test(raw) ? parseInt(raw, 10) : 0;
+        if (!num || num <= 0 || num > 9999) {
+          showToast('请先输入正确的号码');
+          return;
+        }
+        if (!quickMoveTargetZone) {
+          showToast('请点选它实际放在哪一区');
+          return;
+        }
+        closeModal('quickMoveModal');
+        moveToZone(num, quickMoveTargetZone);
+      });
+
+      // Zone note save
+      document.getElementById('saveZoneNoteBtn').addEventListener('click', () => {
+        if (!activeZoneNoteId) return;
+        const val = document.getElementById('zoneNoteInput').value.trim();
+        if (val) state.settings.zoneNotes[String(activeZoneNoteId)] = val;
+        else delete state.settings.zoneNotes[String(activeZoneNoteId)];
+        saveState();
+        closeModal('zoneNoteModal');
+        renderAll();
+        showToast(`第 ${activeZoneNoteId} 区位置备注已保存`);
+      });
+
+      // Overview filters & expand
+      document.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          overviewFilter = btn.dataset.filter;
+          document.querySelectorAll('.filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+          renderOverview();
+        });
+      });
+
+      document.getElementById('addRangeBtn').addEventListener('click', () => {
+        state.minZonesShown = getMaxZoneCount() + 2;
+        saveState();
+        renderOverview();
+        showToast(`已展开至第 ${state.minZonesShown} 区`);
+      });
+
+      // Settings modal
+      document.getElementById('openSettingsBtn').addEventListener('click', () => {
+        syncSettingsUI();
+        openModal('settingsModal');
+      });
+
+      document.querySelectorAll('#zoneSizeOptions .size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settings.zoneSize = parseInt(btn.dataset.size, 10);
+          checkinOverrideZone = null;
+          saveState();
+          syncSettingsUI();
+          renderAll();
+          showToast(`已切换为每区 ${state.settings.zoneSize} 只`);
+        });
+      });
+
+      document.getElementById('toggleSound').addEventListener('click', () => {
+        state.settings.sound = !state.settings.sound;
+        saveState();
+        syncSettingsUI();
+        if (state.settings.sound) playTone('tap');
+      });
+
+      document.getElementById('toggleVibrate').addEventListener('click', () => {
+        state.settings.vibrate = !state.settings.vibrate;
+        saveState();
+        syncSettingsUI();
+        if (state.settings.vibrate) vibrate(20);
+      });
+
+      document.getElementById('exportDataBtn').addEventListener('click', () => {
+        copyText(JSON.stringify(state, null, 2)).then(() => {
+          showToast('备份数据已复制到剪贴板');
+        });
+      });
+
+      document.getElementById('loadDemoBtn').addEventListener('click', () => {
+        state = createDefaultState();
+        saveState();
+        closeModal('settingsModal');
+        renderAll();
+        showToast('已重新载入演示数据（含跨区示例）');
+      });
+
+      document.getElementById('clearAllBtn').addEventListener('click', () => {
+        closeModal('settingsModal');
+        openModal('confirmClearModal');
+      });
+
+      document.getElementById('doClearAllBtn').addEventListener('click', () => {
+        state.records = {};
+        state.recentStocked = [];
+        state.recentPicked = [];
+        state.isDemo = false;
+        state.demoDismissed = true;
+        lookupInput = '';
+        checkinInput = '';
+        checkinOverrideZone = null;
+        saveState();
+        closeModal('confirmClearModal');
+        renderAll();
+        playTone('stock');
+        showToast('已清空，可以开始录入新一天的号码');
+      });
+
+      document.getElementById('dismissDemoBtn').addEventListener('click', () => {
+        state.demoDismissed = true;
+        saveState();
+        renderHeader();
+      });
+
+      // Modal close handlers
+      document.querySelectorAll('[data-close]').forEach(btn => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(bd => {
+        bd.addEventListener('click', (e) => {
+          if (e.target === bd) bd.classList.remove('open');
+        });
+      });
+
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
